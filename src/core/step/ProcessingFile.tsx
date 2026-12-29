@@ -4,6 +4,8 @@ import { useSnackbar } from "notistack";
 import { useEffect, useState } from "react";
 import { saveAs } from 'file-saver';
 import { VietnameseConversion } from "vietnamese-conversion";
+import { replaceOfficeFonts } from "./fontMapping";
+import { uppercaseSlideRuns, uppercaseWordRuns, uppercaseWorkbookStrings } from "./uppercaseFonts";
 
 const charSupported: string[] = ['tcvn3', 'vni'];
 
@@ -21,6 +23,9 @@ export default function ProcessingFile({ selectedChar, setStep, file, ext, filen
     }
     useEffect(() => {
 
+        const preserveUppercase = convertFont && charSupported[selectedChar] === "tcvn3";
+        const decode = (text: string) => new VietnameseConversion(text, charSupported[selectedChar]).toCharset('unicode');
+
         async function processSlideList(slideList: JSZip.JSZipObject[], d: JSZip, selectAll: boolean, selectedSlide: number[]) {
             let i = (selectAll ? 0 : selectedSlide[0] - 1);
             const endIndex = (selectAll ? slideList.length : selectedSlide[1]);
@@ -32,12 +37,10 @@ export default function ProcessingFile({ selectedChar, setStep, file, ext, filen
                 if (currentSlideName !== null && typeof currentSlideName !== 'undefined') {
                     const output = await d.file(currentSlideName)?.async("uint8array");
                     if (output) {
-                        let convertedText = (new VietnameseConversion(
-                            (new TextDecoder().decode(output)),
-                            charSupported[selectedChar]))
-                            .toCharset('unicode');
+                        let convertedText = decode(new TextDecoder().decode(output));
+                        if (preserveUppercase) convertedText = uppercaseSlideRuns(convertedText);
                         if (convertFont) {
-                            convertedText = convertedText.replaceAll(`typeface=".VnTime"`, `typeface="Times New Roman"`);
+                            convertedText = replaceOfficeFonts(convertedText);
                         }
                         d.file(currentSlideName, convertedText);
                     }
@@ -67,18 +70,18 @@ export default function ProcessingFile({ selectedChar, setStep, file, ext, filen
                 }
 
             } else if (ext === 'xlsx') {
-                const excelFile = await d.file('xl/sharedStrings.xml')?.async("uint8array");
-                const styleFile = await d.file('xl/styles.xml')?.async("uint8array");
-                const convertedText = (new VietnameseConversion(
-                    (new TextDecoder().decode(excelFile)),
-                    charSupported[selectedChar]))
-                    .toCharset('unicode');
+                const excelFile = await d.file('xl/sharedStrings.xml')?.async('string');
+                let convertedText = excelFile === undefined ? undefined : decode(excelFile);
                 if (convertFont) {
-                    const styleStringFile = new TextDecoder().decode(styleFile);
-                    d.file('xl/styles.xml', styleStringFile?.replaceAll(".VnTime", "Times New Roman"));
+                    const styles = await d.file('xl/styles.xml')?.async('string');
+                    if (preserveUppercase) {
+                        convertedText = await uppercaseWorkbookStrings(d, convertedText, styles, decode, replaceOfficeFonts);
+                    }
+                    if (styles !== undefined) d.file('xl/styles.xml', replaceOfficeFonts(styles));
                 }
-
-                d.file('xl/sharedStrings.xml', convertedText);
+                if (convertedText !== undefined) {
+                    d.file('xl/sharedStrings.xml', convertFont ? replaceOfficeFonts(convertedText) : convertedText);
+                }
                 const outputDocFile = await d.generateAsync({ type: 'blob' });
 
                 saveAs(outputDocFile, 'converted-' + filename);
@@ -86,12 +89,14 @@ export default function ProcessingFile({ selectedChar, setStep, file, ext, filen
                 setCompleted(true);
             } else {
                 const wordFile = await d.file('word/document.xml')?.async("uint8array");
-                let convertedText = (new VietnameseConversion(
-                    (new TextDecoder().decode(wordFile)),
-                    charSupported[selectedChar]))
-                    .toCharset('unicode');
+                let convertedText = decode(new TextDecoder().decode(wordFile));
                 if (convertFont) {
-                    convertedText = convertedText.replaceAll(`w:ascii=".VnTime"`, `w:ascii="Times New Roman"`);
+                    const styles = await d.file('word/styles.xml')?.async('string');
+                    if (preserveUppercase) convertedText = uppercaseWordRuns(convertedText, styles);
+                    convertedText = replaceOfficeFonts(convertedText);
+                    if (styles !== undefined) {
+                        d.file('word/styles.xml', replaceOfficeFonts(styles));
+                    }
                 }
                 d.file('word/document.xml', convertedText);
                 const outputDocFile = await d.generateAsync({ type: 'blob' });
