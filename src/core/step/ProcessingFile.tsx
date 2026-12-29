@@ -1,134 +1,114 @@
-import { Box, Button, CircularProgress, LinearProgress, Typography } from "@mui/material";
+import { Box, Button, LinearProgress, Typography } from "@mui/material";
 import JSZip from "jszip";
 import { useSnackbar } from "notistack";
-import { useEffect, useState } from "react";
-import { saveAs } from 'file-saver';
+import { useEffect, useRef, useState } from "react";
+import { saveAs } from "file-saver";
 import { VietnameseConversion } from "vietnamese-conversion";
+import { replaceOfficeFonts } from "./fontMapping";
+import { uppercaseSlideRuns, uppercaseWordRuns, uppercaseWorkbookStrings } from "./uppercaseFonts";
 
-const charSupported: string[] = ['tcvn3', 'vni'];
+async function convertDocument(file: File, charset: string, convertFont: boolean, slideRange?: number[]) {
+    const zip = await JSZip.loadAsync(file);
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const preserveUppercase = convertFont && charset === "tcvn3";
+    const decode = (xml: string) => new VietnameseConversion(xml, charset).toCharset("unicode");
+    const mapFonts = (xml: string) => convertFont ? replaceOfficeFonts(xml, charset === "vni") : xml;
 
-export default function ProcessingFile({ selectedChar, setStep, file, ext, filename, selectedSlide, selectAll, handleBack, convertFont }: { selectedChar: number, setStep: (st: number) => void, selectAll: boolean, selectedSlide: number[], file: File, ext?: string, filename: string, handleBack?: () => void, convertFont?: boolean }) {
-    const { enqueueSnackbar, closeSnackbar } = useSnackbar();
-    const [firstProcessed, setFirstProcessed] = useState<boolean>(false);
-    const [progress, setProgress] = useState<number>(0);
-    const [completed, setCompleted] = useState<boolean>(false);
-
-    const handleError = (error: string) => {
-        handleBack!();
-        enqueueSnackbar(error, {
-            autoHideDuration: 5000
-        });
+    if (extension === "pptx") {
+        const slides = zip.file(/^ppt\/slides\/slide\d+\.xml$/)
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        if (!slides.length) throw new Error("Không tìm thấy slide.");
+        const selected = slideRange ? slides.slice(slideRange[0] - 1, slideRange[1]) : slides;
+        for (const slide of selected) {
+            const xml = decode(await slide.async("string"));
+            zip.file(slide.name, mapFonts(preserveUppercase ? uppercaseSlideRuns(xml) : xml));
+        }
+    } else if (extension === "xlsx") {
+        if (!zip.file("xl/workbook.xml")) throw new Error("Không tìm thấy sổ làm việc.");
+        const sharedPath = "xl/sharedStrings.xml";
+        const stylesPath = "xl/styles.xml";
+        const strings = await zip.file(sharedPath)?.async("string");
+        const styles = convertFont ? await zip.file(stylesPath)?.async("string") : undefined;
+        const converted = await uppercaseWorkbookStrings(zip, strings === undefined ? undefined : decode(strings),
+            preserveUppercase ? styles : undefined, decode, mapFonts, preserveUppercase);
+        if (converted !== undefined) zip.file(sharedPath, mapFonts(converted));
+        if (styles !== undefined) zip.file(stylesPath, mapFonts(styles));
+    } else {
+        const documentPath = "word/document.xml";
+        const stylesPath = "word/styles.xml";
+        const document = zip.file(documentPath);
+        if (!document) throw new Error("Không tìm thấy nội dung Word.");
+        const xml = decode(await document.async("string"));
+        const styles = convertFont ? await zip.file(stylesPath)?.async("string") : undefined;
+        zip.file(documentPath, mapFonts(preserveUppercase ? uppercaseWordRuns(xml, styles) : xml));
+        if (styles !== undefined) zip.file(stylesPath, mapFonts(styles));
     }
+    return zip.generateAsync({ type: "blob" });
+}
+
+type ProcessingProps = {
+    files: File[];
+    charset: string;
+    convertFont: boolean;
+    slideRange?: number[];
+    setStep: (step: number) => void;
+    handleBack: () => void;
+};
+
+export default function ProcessingFile({ files, charset, convertFont, slideRange, setStep, handleBack }: ProcessingProps) {
+    const { enqueueSnackbar } = useSnackbar();
+    const started = useRef(false);
+    const [progress, setProgress] = useState(0);
+    const [completed, setCompleted] = useState(false);
+
     useEffect(() => {
-
-        async function processSlideList(slideList: JSZip.JSZipObject[], d: JSZip, selectAll: boolean, selectedSlide: number[]) {
-            let i = (selectAll ? 0 : selectedSlide[0] - 1);
-            const endIndex = (selectAll ? slideList.length : selectedSlide[1]);
-            for await (const currentSlide of slideList) {
-                if (i >= endIndex) {
-                    break;
-                }
-                const currentSlideName = currentSlide?.name;
-                if (currentSlideName !== null && typeof currentSlideName !== 'undefined') {
-                    const output = await d.file(currentSlideName)?.async("uint8array");
-                    if (output) {
-                        let convertedText = (new VietnameseConversion(
-                            (new TextDecoder().decode(output)),
-                            charSupported[selectedChar]))
-                            .toCharset('unicode');
-                        if (convertFont) {
-                            convertedText = convertedText.replaceAll(`typeface=".VnTime"`, `typeface="Times New Roman"`);
+        if (started.current) return;
+        started.current = true;
+        async function processFiles() {
+            const archive = files.length > 1 ? new JSZip() : undefined;
+            let currentFile = "";
+            try {
+                for (const [index, file] of files.entries()) {
+                    currentFile = file.name;
+                    const data = await convertDocument(file, charset, convertFont, slideRange);
+                    const filename = `converted-${file.name.replace(/[\\/]/g, "_")}`;
+                    if (archive) {
+                        const dot = filename.lastIndexOf(".");
+                        let entry = filename;
+                        for (let suffix = 2; archive.file(entry); suffix++) {
+                            entry = `${filename.slice(0, dot)} (${suffix})${filename.slice(dot)}`;
                         }
-                        d.file(currentSlideName, convertedText);
+                        archive.file(entry, data);
+                    } else {
+                        saveAs(data, filename);
                     }
+                    setProgress((index + 1) / (files.length + (archive ? 1 : 0)) * 100);
                 }
-                i++;
-                setProgress(i / selectedSlide[1] * 100);
-                setStep!(3);
-                setCompleted(true);
-            }
-        }
-
-        const MainProcess = async () => {
-            const d = await JSZip.loadAsync(file);
-            if (ext === 'pptx') {
-                const slideFolder = d.folder('ppt/slides');
-                if (slideFolder !== null && typeof slideFolder !== 'undefined') {
-                    const slideList: JSZip.JSZipObject[] | null | undefined = slideFolder.file(/^slide/);
-                    if (typeof slideList !== 'undefined') {
-                        processSlideList(slideList, d, selectAll, selectedSlide).then(async () => {
-                            const outputDocFile = await d.generateAsync({ type: 'blob' });
-
-                            saveAs(outputDocFile, 'converted-' + filename);
-                        });
-                    }
-                } else {
-                    handleError("Không thể đọc dữ liệu, vui lòng thử lại sau!");
+                if (archive) {
+                    currentFile = "converted.zip";
+                    saveAs(await archive.generateAsync({ type: "blob", compression: "STORE" }), currentFile);
                 }
-
-            } else if (ext === 'xlsx') {
-                const excelFile = await d.file('xl/sharedStrings.xml')?.async("uint8array");
-                const styleFile = await d.file('xl/styles.xml')?.async("uint8array");
-                const convertedText = (new VietnameseConversion(
-                    (new TextDecoder().decode(excelFile)),
-                    charSupported[selectedChar]))
-                    .toCharset('unicode');
-                if (convertFont) {
-                    const styleStringFile = new TextDecoder().decode(styleFile);
-                    d.file('xl/styles.xml', styleStringFile?.replaceAll(".VnTime", "Times New Roman"));
-                }
-
-                d.file('xl/sharedStrings.xml', convertedText);
-                const outputDocFile = await d.generateAsync({ type: 'blob' });
-
-                saveAs(outputDocFile, 'converted-' + filename);
+                setProgress(100);
                 setStep(3);
                 setCompleted(true);
-            } else {
-                const wordFile = await d.file('word/document.xml')?.async("uint8array");
-                let convertedText = (new VietnameseConversion(
-                    (new TextDecoder().decode(wordFile)),
-                    charSupported[selectedChar]))
-                    .toCharset('unicode');
-                if (convertFont) {
-                    convertedText = convertedText.replaceAll(`w:ascii=".VnTime"`, `w:ascii="Times New Roman"`);
-                }
-                d.file('word/document.xml', convertedText);
-                const outputDocFile = await d.generateAsync({ type: 'blob' });
-
-                saveAs(outputDocFile, 'converted-' + filename);
-                setStep(3);
-                setCompleted(true);
+            } catch (error) {
+                const detail = error instanceof Error ? error.message : String(error);
+                enqueueSnackbar(`${currentFile}: ${detail}`, { variant: "error" });
+                handleBack();
             }
-
-
         }
-        console.log(firstProcessed);
-        if (firstProcessed) {
-            return
-        } else {
-            setFirstProcessed(true);
-            MainProcess();
-        }
+        void processFiles();
+    }, [files, charset, convertFont, slideRange, setStep, handleBack, enqueueSnackbar]);
 
-    }, [firstProcessed]);
     return (
-        <>
-            <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                {
-                    completed ? (
-                        <>
-                            <Typography variant="body1">Hoàn tất quá trình chuyển đổi!</Typography>
-                            <Button variant="contained" onClick={() => { handleBack!(); setStep(0) }} sx={{ mt: 2 }}>Chuyển đổi file khác</Button>
-                        </>
-                    ) : (
-                        <>
-                            <Typography variant="body1">Đang xử lý, vui lòng chờ</Typography>
-                            <LinearProgress sx={{ mt: 2, width: '100%' }} variant="determinate" value={progress} />
-                        </>
-                    )
-                }
-            </Box>
-        </>
-    )
+        <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            {completed ? <>
+                <Typography variant="body1">Hoàn tất quá trình chuyển đổi!</Typography>
+                <Button variant="contained" onClick={handleBack} sx={{ mt: 2 }}>Chuyển đổi file khác</Button>
+            </> : <>
+                <Typography variant="body1">Đang xử lý, vui lòng chờ</Typography>
+                <LinearProgress sx={{ mt: 2, width: '100%' }} variant="determinate" value={progress} />
+            </>}
+        </Box>
+    );
 }

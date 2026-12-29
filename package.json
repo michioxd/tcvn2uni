@@ -9,28 +9,31 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@emotion/react": "^11.11.4",
-    "@emotion/styled": "^11.11.5",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
     "@fontsource/roboto": "^4.5.8",
-    "@mui/icons-material": "^5.15.14",
-    "@mui/material": "^5.15.14",
+    "@matbee/libreoffice-converter": "2.7.2",
+    "@mui/icons-material": "^5.18.0",
+    "@mui/material": "^5.18.0",
     "clsx": "^1.2.1",
     "file-saver": "^2.0.5",
-    "jszip": "^3.10.1",
-    "notistack": "^3.0.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.22.3",
-    "sass": "^1.72.0",
+    "jszip": "^3.10.2",
+    "notistack": "^3.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6",
+    "sass": "^1.109.0",
     "ts-node": "^10.9.2",
     "vietnamese-conversion": "^1.0.6"
   },
   "devDependencies": {
     "@types/file-saver": "^2.0.7",
-    "@types/react": "^18.2.74",
-    "@types/react-dom": "^18.2.23",
-    "@vitejs/plugin-react-swc": "^3.6.0",
-    "typescript": "^4.9.5",
-    "vite": "^4.5.3"
+    "@types/node": "^24.19.5",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react-swc": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-static-copy": "4.1.1"
   }
 }

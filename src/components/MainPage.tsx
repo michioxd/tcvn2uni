@@ -9,7 +9,7 @@ export default function MainPage() {
                 tcvn2uni (TCVN3 to Unicode)
             </Typography>
             <Typography variant="body1">
-                Công cụ trực tuyến miễn phí và <Link href="https://github.com/michioxd/tcvn2uni" target="_blank">mã nguồn mở</Link> giúp <b>chuyển đổi ký tự từ bảng mã TCVN3 (tiêu chuẩn cũ)</b> trong file <b>Microsoft Word (.docx)</b>, <b>Microsoft PowerPoint (.pptx)</b>, <b>Microsoft Excel (.xlsx)</b> sang <b>bảng mã Unicode</b>
+                Công cụ trực tuyến miễn phí và <Link href="https://github.com/michioxd/tcvn2uni" target="_blank">mã nguồn mở</Link> giúp <b>chuyển đổi ký tự từ bảng mã TCVN3</b> trong tệp <b>Word (.doc, .docx)</b>, <b>PowerPoint (.ppt, .pptx)</b> và <b>Excel (.xls, .xlsx)</b> sang <b>Unicode</b>.
             </Typography>
             <Typography sx={{ mt: 1 }} variant="h6" component="div">
                 Tại sao?
@@ -23,7 +23,7 @@ export default function MainPage() {
                 Xin vui lòng đọc kỹ lưu ý sau đây!
             </Typography>
             <Typography variant="body2">
-                Vì đây là công cụ được xử lý 100% bằng trình duyệt không thông qua máy chủ, nên các định dạng file Word, PowerPoint và Excel cũ như <b>.doc</b>, <b>.ppt</b>, <b>.xls</b> đều cần được chuyển đổi qua định dạng <b>.docx cho file Word</b>, <b>.pptx cho file PowerPoint</b>, <b>.xlsx cho file Excel</b>. <Link component={LinkRoute} to="/help">Nhấn vào đây để xem hướng dẫn cách chuyển đổi</Link>
+                Tệp <b>.doc, .ppt, .xls</b> được chuyển ngay trong trình duyệt và xuất dưới dạng <b>.docx, .pptx, .xlsx</b>. Lần đầu mở tệp cũ có thể mất thêm thời gian để tải bộ chuyển đổi. Nếu trình duyệt không mở được tệp cũ, bạn có thể <Link component={LinkRoute} to="/help">đổi định dạng bằng Microsoft Office</Link> trước.
                 <br />
                 <br />
                 <i>Đuôi file là các kí tự ở cuối sau dấu chấm của tên tệp, ví dụ: <code>TAI LIEU 2024.<b>docx</b></code> (trong đó, đuôi .docx là đuôi của tên file đã cho)</i>
