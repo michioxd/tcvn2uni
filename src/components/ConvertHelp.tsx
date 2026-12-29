@@ -12,7 +12,7 @@ export default function ConvertHelp() {
     return (
         <>
             <Typography variant="h5">
-                Hướng dẫn cách chuyển từ định dạng .doc, .ppt, .xlsx sang .docx, .pptx, .xlsx
+                Hướng dẫn cách chuyển từ định dạng .doc, .ppt, .xls sang .docx, .pptx, .xlsx
             </Typography>
             <Button sx={{ mt: 3, mb: 3 }} component={Link} to="/" variant="outlined">Quay về trang chủ</Button>
             <Typography variant="body1">

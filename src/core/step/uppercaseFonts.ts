@@ -100,7 +100,7 @@ function uppercaseExcelString(item: Element, upper: boolean): boolean {
 
 export async function uppercaseWorkbookStrings(
     zip: JSZip, sharedXml: string | undefined, stylesXml: string | undefined,
-    decode: (xml: string) => string, replaceFonts: (xml: string) => string,
+    decode: (xml: string) => string, replaceFonts: (xml: string) => string, preserveUppercase = true,
 ): Promise<string | undefined> {
     const shared = sharedXml === undefined ? undefined : parse(sharedXml);
     const items = shared ? Array.from(elements(shared, "si")) : [];
@@ -115,7 +115,9 @@ export async function uppercaseWorkbookStrings(
     });
     let nextIndex = items.length;
     let sharedChanged = false;
-    for (const item of items) sharedChanged = uppercaseExcelString(item, false) || sharedChanged;
+    if (preserveUppercase) {
+        for (const item of items) sharedChanged = uppercaseExcelString(item, false) || sharedChanged;
+    }
     const upperIndexes = new Map<number, number>();
     for (const file of zip.file(/^xl\/worksheets\/[^/]+\.xml$/)) {
         const xml = await file.async("string");
@@ -136,7 +138,7 @@ export async function uppercaseWorkbookStrings(
                         changed = true;
                     }
                 }
-                changed = uppercaseExcelString(item, upper) || changed;
+                if (preserveUppercase) changed = uppercaseExcelString(item, upper) || changed;
             } else if (upper && shared && attr(cell, "t") === "s") {
                 const value = child(cell, "v");
                 const index = Number(value?.textContent);

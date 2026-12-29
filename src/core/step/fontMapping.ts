@@ -8,6 +8,18 @@ const fontMap: Record<string, string> = {
     ".VnHelvetIns": "UTM HelvetIns",
 };
 
+const vniFontMap: Record<string, string> = {
+    "vni-times": "Times New Roman",
+    "vni-win sample font": "Times New Roman",
+    "vni-avo": "UTM Avo",
+    "vni-aptima": "UTM Aptima",
+    "vni-centur": "UTM Centur",
+    "vni-cooper": "UTM Cooper Black",
+    "vni-cooper-heavy": "UTM Cooper Black",
+    "vni-helve": "UTM Helve",
+    "vni-swiss-condense": "UTM Swiss Condensed",
+};
+
 function isBahamasBold(name: string): boolean {
     return /^\.VnBahamasBH?(?: Bold)?$/.test(name);
 }
@@ -46,16 +58,24 @@ function preserveEncodedBold(xml: string): string {
     return changed ? new XMLSerializer().serializeToString(doc) : xml;
 }
 
-export function replaceOfficeFonts(xml: string): string {
-    return preserveEncodedBold(xml).replace(/<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<(?:[\w.-]+:)?([\w.-]+)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag, element) => {
+export function replaceOfficeFonts(xml: string, vni = false): string {
+    return (vni ? xml : preserveEncodedBold(xml)).replace(/<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<(?:[\w.-]+:)?([\w.-]+)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/g, (tag, element) => {
         if (!element) return tag;
         return tag.replace(/(\s+(?:[\w.-]+:)?([\w.-]+)\s*=\s*)("([^"]*)"|'([^']*)')/g,
             (attribute, prefix, key, quoted, doubleQuoted, singleQuoted) => {
                 const isFont = element === "rFonts" ? /^(ascii|hAnsi|eastAsia|cs)$/.test(key)
                     : element === "name" || element === "rFont" ? key === "val" : key === "typeface";
                 const name = doubleQuoted ?? singleQuoted;
-                if (!isFont || !name.startsWith(".Vn")) return attribute;
-                const replacement = fontMap[uppercaseBaseFamily(name) ?? name] ?? "Arial";
+                if (!isFont) return attribute;
+                let replacement: string;
+                if (vni) {
+                    const family = name.trim().toLowerCase();
+                    if (!family.startsWith("vni-")) return attribute;
+                    replacement = vniFontMap[family] ?? vniFontMap[family.replace(/[- ](?:bold(?:[- ]italic)?|italic|regular|normal)$/, "")] ?? "Arial";
+                } else {
+                    if (!name.startsWith(".Vn")) return attribute;
+                    replacement = fontMap[uppercaseBaseFamily(name) ?? name] ?? "Arial";
+                }
                 return `${prefix}${quoted[0]}${replacement}${quoted[0]}`;
             });
     });

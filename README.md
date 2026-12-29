@@ -1,6 +1,6 @@
 # tcvn2uni
 
-Công cụ trực tuyến miễn phí và mã nguồn mở giúp chuyển đổi ký tự từ bảng mã TCVN3 (tiêu chuẩn cũ) trong file Microsoft Word (.docx), Microsoft PowerPoint (.pptx), Microsoft Excel (.xlsx) sang bảng mã Unicode
+Công cụ trực tuyến miễn phí và mã nguồn mở giúp chuyển đổi ký tự từ bảng mã TCVN3 trong tệp Word (.doc, .docx), PowerPoint (.ppt, .pptx) và Excel (.xls, .xlsx) sang Unicode.
 
 ## Tại sao?
 
@@ -10,13 +10,15 @@ Ví dụ: `Xin chµo tÊt c¶ mäi ng­êi` => `Xin chào tất cả mọi ngư�
 
 ## Lưu ý
 
-Vì đây là công cụ được xử lý 100% bằng trình duyệt không thông qua máy chủ, nên các định dạng file Word, PowerPoint và Excel cũ như .doc, .ppt, .xls đều cần được chuyển đổi qua định dạng .docx cho file Word, .pptx cho file PowerPoint, .xlsx cho file Excel.
+Tệp .doc, .ppt và .xls được mở bằng LibreOffice WebAssembly ngay trong trình duyệt và xuất lần lượt thành .docx, .pptx và .xlsx. Tệp không được tải lên máy chủ. Lần đầu mở tệp cũ, trình duyệt cần tải bộ chuyển đổi; nên dùng trình duyệt máy tính hiện đại. Tệp có mật khẩu và macro không được hỗ trợ; hãy kiểm tra lại bố cục sau khi chuyển đổi.
+
+Bộ chuyển đổi dùng [LibreOffice WebAssembly](https://github.com/matbeedotcom/libreoffice-document-converter) ([MPL-2.0](https://www.mozilla.org/MPL/2.0/)). Khi triển khai trên GitHub Pages, chọn **GitHub Actions** làm nguồn xuất bản trong Settings → Pages. Tệp WebAssembly vượt giới hạn kích thước tệp của nhánh Git, nên workflow triển khai qua Pages artifact.
 
 ## Cách sử dụng
 
-- Bước 1: Lựa chọn tệp (.docx hoặc .pptx hoặc .xlsx)
+- Bước 1: Lựa chọn tệp (.doc, .docx, .xls, .xlsx, .ppt hoặc .pptx)
 - Bước 2: Chọn bảng mã để chuyển qua Unicode
-- Bước 3: Chờ và lưu tệp
+- Bước 3: Chờ và lưu tệp. Khi chọn nhiều tệp, các tệp dùng chung tùy chọn chuyển đổi và được tải xuống trong một tệp ZIP không nén.
 
 ## Hướng dẫn chạy trong môi trường developer
 

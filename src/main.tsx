@@ -9,16 +9,18 @@ import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import { BrowserRouter } from 'react-router-dom';
 import { SnackbarProvider } from 'notistack';
+import { prepareOfficeIsolation } from './core/legacyOffice';
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-
-    <BrowserRouter basename={(!process.env.NODE_ENV || process.env.NODE_ENV === 'development') ? '/' : '/tcvn2uni'}>
-        <SnackbarProvider autoHideDuration={5000}>
-            <ThemeMode>
-                <CssBaseline enableColorScheme={true} />
-                <App />
-            </ThemeMode>
-        </SnackbarProvider>
-    </BrowserRouter>
-    ,
-)
+void prepareOfficeIsolation().then(reloading => {
+    if (reloading) return;
+    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <SnackbarProvider autoHideDuration={5000}>
+                <ThemeMode>
+                    <CssBaseline enableColorScheme={true} />
+                    <App />
+                </ThemeMode>
+            </SnackbarProvider>
+        </BrowserRouter>
+    );
+});

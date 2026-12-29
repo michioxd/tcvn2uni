@@ -1,5 +1,5 @@
 import { Box, Button, Checkbox, CircularProgress, FormControl, FormControlLabel, FormGroup, FormHelperText, InputLabel, MenuItem, Select, SelectChangeEvent, Slider, Typography } from "@mui/material";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import JSZip from 'jszip';
 import { useSnackbar } from "notistack";
 import ProcessingFile from "./ProcessingFile";
@@ -7,14 +7,13 @@ import ProcessingFile from "./ProcessingFile";
 
 const charSupported: string[] = ['tcvn3', 'vni'];
 
-export default function Option({ file, handleBack, setStep }: { file: File, handleBack?: () => void, setStep?: (st: number) => void }) {
-    const { enqueueSnackbar, closeSnackbar } = useSnackbar();
-    const filename = file.name;
-    const extension = filename.split('.').pop()?.toLowerCase();
+export default function Option({ files, handleBack, setStep }: { files: File[], handleBack: () => void, setStep: (st: number) => void }) {
+    const { enqueueSnackbar } = useSnackbar();
+    const presentation = files.length === 1 && /\.pptx$/i.test(files[0].name) ? files[0] : undefined;
 
     const [slide, setSlide] = React.useState<number[]>([1, 1]);
     const [minMaxSlide, setMinMaxSlide] = useState<number[]>([1, 1]);
-    const [loadingFile, setLoadingFile] = useState<boolean>(false);
+    const [loadingFile, setLoadingFile] = useState(!!presentation);
     const [startProcessingFile, setStartProcessingFile] = useState<boolean>(false);
     const [selectAllSlide, setSelectAllSlide] = useState<boolean>(true);
     const [selectedChar, setSelectedChar] = React.useState<number>(0);
@@ -45,43 +44,21 @@ export default function Option({ file, handleBack, setStep }: { file: File, hand
         }
     };
 
-    const handleError = (error: string) => {
-        handleBack!();
-        enqueueSnackbar(error, {
-            autoHideDuration: 5000
-        });
-    }
-
     useEffect(() => {
-        setLoadingFile(true);
-        const mainFile = JSZip.loadAsync(file).then(f => {
-            if (!f) {
-                handleError("Không thể đọc dữ liệu, vui lòng thử lại sau!");
-            } else {
-                if (extension === 'pptx') {
-                    const slideFile = f.folder("ppt/slides")?.file(/^slide/);
-                    setLoadingFile(false);
-                    if (typeof slideFile !== 'undefined') {
-                        console.log(slideFile);
-                        setMinMaxSlide([1, slideFile.length]);
-                        setSlide([1, slideFile.length]);
-                    } else {
-                        handleError("Không thể đọc dữ liệu, vui lòng thử lại sau!");
-                    }
-                } else if (extension === 'xlsx') {
-                    const srdFile = f.file('xl/sharedStrings.xml');
-                    setLoadingFile(false);
-                } else {
-                    const documentFile = f.file('word/document.xml');
-                    setLoadingFile(false);
-                }
-
-            }
+        if (!presentation) return;
+        JSZip.loadAsync(presentation).then(zip => {
+            const count = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
+            if (!count) throw new Error();
+            setMinMaxSlide([1, count]);
+            setSlide([1, count]);
+            setLoadingFile(false);
+        }).catch(() => {
+            handleBack();
+            enqueueSnackbar("Không thể đọc dữ liệu, vui lòng thử lại sau!", { variant: "error" });
         });
+    }, [presentation]);
 
-    }, [file]);
-
-    if (startProcessingFile) return (<ProcessingFile setStep={(st) => setStep!(st)} selectedChar={selectedChar} selectedSlide={slide} selectAll={selectAllSlide} file={file} ext={extension} filename={filename} handleBack={handleBack} convertFont={convertFont} />);
+    if (startProcessingFile) return <ProcessingFile setStep={setStep} charset={charSupported[selectedChar]} slideRange={presentation && !selectAllSlide ? slide : undefined} files={files} handleBack={handleBack} convertFont={convertFont} />;
 
     if (loadingFile) return (
         <Box sx={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -92,6 +69,7 @@ export default function Option({ file, handleBack, setStep }: { file: File, hand
 
     return (
         <>
+            {files.length > 1 && <Typography sx={{ mb: 1 }}>{files.length} tệp sẽ dùng chung tùy chọn và được tải xuống dưới dạng ZIP. Tất cả slide sẽ được chuyển đổi.</Typography>}
             <FormControl fullWidth sx={{ mb: 1 }}>
                 <InputLabel id="select-char-label">Chọn bảng mã của dữ liệu vào</InputLabel>
                 <Select
@@ -113,9 +91,9 @@ export default function Option({ file, handleBack, setStep }: { file: File, hand
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                         setConvertFont(event.target.checked);
                     }} />}
-                    label="Đổi phông .Vn sang phông Unicode tương ứng, hoặc Arial nếu không có phông tương ứng" />
+                    label="Đổi phông TCVN3 hoặc VNI sang phông Unicode tương ứng, hoặc Arial nếu không có phông tương ứng" />
             </FormGroup>
-            {extension === "pptx" && (
+            {presentation && (
                 <>
                     <Typography variant="body1">
                         Vui lòng lựa chọn slide
@@ -143,7 +121,7 @@ export default function Option({ file, handleBack, setStep }: { file: File, hand
             <br />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <Button onClick={handleBack} sx={{ mr: 1 }}>Quay trở lại</Button>
-                <Button variant="contained" onClick={() => { setStartProcessingFile(true); setStep!(2) }}>Tiếp theo</Button>
+                <Button variant="contained" onClick={() => { setStartProcessingFile(true); setStep(2) }}>Tiếp theo</Button>
             </Box>
         </>
     )
